@@ -5,9 +5,11 @@
 **Target:** GCP VM deployment (migrate to personal server later)
 
 ## Overview
+
 registrAuto is a Python-based automation hub that simplifies the deployment and management of Handshake (HNS) websites. It consolidates the scattered bash scripts from HNS-server into a unified, configuration-driven workflow.
 
 ### Core Philosophy: KISS (Keep It Simple, Stupid)
+
 - **Single config file** for all deployments
 - **One-command deploys** - no manual script chaining
 - **Plug-and-play** - sensible defaults, minimal decisions
@@ -42,6 +44,7 @@ registrauto/
 ## Quick Start
 
 ### 1. Installation (on target server)
+
 ```bash
 cd /opt
 git clone <repo> hns-server
@@ -52,12 +55,14 @@ pip3 install -r requirements.txt
 ```
 
 ### 2. Initial Configuration
+
 ```bash
 python3 core/deploy.py init
 # Creates ~/.registrauto/config.yaml with defaults
 ```
 
 ### 3. Deploy Your First Site
+
 ```bash
 # Deploy static HNS site
 python3 core/deploy.py new \
@@ -75,6 +80,7 @@ python3 core/deploy.py proxy \
 ## Features
 
 ### Current (v0.1)
+
 - ✅ Unified deployment CLI
 - ✅ NGINX config generation
 - ✅ Self-signed SSL for HNS
@@ -83,12 +89,14 @@ python3 core/deploy.py proxy \
 - ✅ Server profiles (personal/GCP)
 
 ### In Progress (v0.2)
+
 - 🔨 ShakeStation API integration
 - 🔨 Auto-accept offers (percentage-based)
 - 🔨 Multi-server sync
 - 🔨 FireWallet plugin bridge
 
 ### Planned (v0.3+)
+
 - 📋 Web GUI dashboard
 - 📋 HSD wallet integration
 - 📋 Automated DNS updates
@@ -108,6 +116,7 @@ python3 core/deploy.py proxy \
 ## Configuration Example
 
 **~/.registrauto/config.yaml**
+
 ```yaml
 servers:
   personal:
@@ -146,6 +155,7 @@ shakestation:
 ## Contributing to Registrau Repo
 
 This work may be transferred to a dedicated `registrau` repository once:
+
 - Core functionality is stable
 - Multi-server sync is proven
 - GUI is functional
@@ -159,4 +169,5 @@ This work may be transferred to a dedicated `registrau` repository once:
 - **James Stevens**: Ansible playbooks & PowerDNS WebUI inspiration
 
 ## License
+
 Same as parent repo (see [LICENSE.txt](../LICENSE.txt))

@@ -3,6 +3,7 @@
 ## Quick Start: GCP VM Deployment
 
 ### Prerequisites
+
 - GCP account with billing enabled
 - Domain(s) you want to host (HNS and/or ICANN)
 - SSH access to your VM
@@ -10,6 +11,7 @@
 ### Step 1: Create GCP VM
 
 **Recommended specs:**
+
 - **Machine type**: e2-medium (2 vCPU, 4GB RAM)
 - **OS**: Ubuntu 22.04 LTS
 - **Disk**: 20GB SSD
@@ -29,11 +31,13 @@ gcloud compute instances create hns-server \
 ### Step 2: Initial Server Setup
 
 SSH into your VM:
+
 ```bash
 gcloud compute ssh hns-server --zone=us-central1-a
 ```
 
 Update system and install dependencies:
+
 ```bash
 # Update packages
 sudo apt update && sudo apt upgrade -y
@@ -82,6 +86,7 @@ nano ~/.registrauto/config.yaml
 ```
 
 **Example config for GCP:**
+
 ```yaml
 servers:
   gcp:
@@ -130,6 +135,7 @@ python3 core/deploy.py new timax --source /var/www/timax --type hns
 ```
 
 **Output will show:**
+
 ```
 ✓ Generated SSL certificate
 📝 TLSA Record: 3 1 1 <hash>
@@ -156,6 +162,7 @@ python3 core/deploy.py proxy example --target https://example.com --type hns
 You need to add these DNS records to your HNS domain:
 
 **Using HSD wallet:**
+
 ```bash
 # Example with hsw-cli
 hsw-cli rpc selectwallet primary
@@ -183,6 +190,7 @@ curl https://timax/
 1. **Get session token** (see [shakestation/api_client.py](../shakestation/api_client.py))
 
 2. **Add to config:**
+
 ```yaml
 shakestation:
   session_token: 'your_session_token_here'
@@ -196,13 +204,15 @@ shakestation:
       - personal-domain
 ```
 
-3. **Test auto-accept:**
+1. **Test auto-accept:**
+
 ```bash
 cd /opt/hns-server/registrauto/shakestation
 python3 shakestation_cli.py auto-accept --dry-run
 ```
 
-4. **Run as daemon:**
+1. **Run as daemon:**
+
 ```bash
 # Check every hour
 python3 shakestation_cli.py auto-accept --daemon --interval 60
@@ -226,6 +236,7 @@ Personal Server (192.168.1.100)  <---sync--->  GCP Backup (34.83.xxx.xxx)
 1. **Deploy to personal server** (follow steps above)
 
 2. **Update config on personal server:**
+
 ```yaml
 servers:
   personal:
@@ -240,7 +251,8 @@ servers:
     backup_of: personal
 ```
 
-3. **Deploy same site to both:**
+1. **Deploy same site to both:**
+
 ```bash
 # On personal server
 python3 core/deploy.py new timax --source /var/www/timax --server personal
@@ -249,7 +261,8 @@ python3 core/deploy.py new timax --source /var/www/timax --server personal
 python3 core/deploy.py new timax --source /var/www/timax --server gcp
 ```
 
-4. **Setup sync** (future feature - manual for now):
+1. **Setup sync** (future feature - manual for now):
+
 ```bash
 # Sync website files
 rsync -avz /var/www/timax/ user@gcp-ip:/var/www/timax/
@@ -285,6 +298,7 @@ WantedBy=multi-user.target
 ```
 
 Enable and start:
+
 ```bash
 sudo systemctl daemon-reload
 sudo systemctl enable shakestation-auto-accept
@@ -302,6 +316,7 @@ sudo journalctl -u shakestation-auto-accept -f
 ## Troubleshooting
 
 ### NGINX fails to reload
+
 ```bash
 # Test config
 sudo nginx -t
@@ -314,6 +329,7 @@ sudo netstat -tulpn | grep :80
 ```
 
 ### SSL certificate issues
+
 ```bash
 # Verify certificate
 openssl x509 -in /etc/ssl/timax.crt -text -noout
@@ -324,12 +340,14 @@ python3 core/deploy.py tlsa timax
 ```
 
 ### Can't access site
+
 1. Check VM firewall rules (allow 80, 443)
 2. Verify DNS records are propagated
 3. Test with HNS gateway: `https://yourdomain.hns.to/`
 4. Check NGINX is running: `sudo systemctl status nginx`
 
 ### ShakeStation API errors
+
 - Verify session token is valid (re-login and get new token)
 - Check API limits (avoid too frequent requests)
 - Contact ShakeStation support for official API access
@@ -339,6 +357,7 @@ python3 core/deploy.py tlsa timax
 ## Maintenance
 
 ### Update registrAuto
+
 ```bash
 cd /opt/hns-server
 git pull origin registrAuto
@@ -348,16 +367,19 @@ pip install -r requirements.txt --upgrade
 ```
 
 ### List all deployments
+
 ```bash
 python3 core/deploy.py list
 ```
 
 ### Backup inventory
+
 ```bash
 cp ~/.registrauto/domains.db ~/.registrauto/domains.db.backup.$(date +%Y%m%d)
 ```
 
 ### Monitor SSL expiry
+
 ```bash
 # Check expiry
 python3 core/deploy.py list
@@ -385,4 +407,4 @@ python3 core/deploy.py new timax --source /var/www/timax --type hns
 
 - **Repo Issues**: <repo-url>/issues
 - **HNS Community**: Namebase Discord, Telegram
-- **ShakeStation**: support@shakestation.io
+- **ShakeStation**: <support@shakestation.io>

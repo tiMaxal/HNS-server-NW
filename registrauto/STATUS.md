@@ -11,12 +11,14 @@
 ### Core Infrastructure ✅
 
 **1. Unified Python CLI Tool** ([core/deploy.py](registrauto/core/deploy.py))
+
 - Consolidates all bash scripts into single command
 - Commands: `init`, `new`, `proxy`, `list`, `tlsa`
 - YAML-based configuration
 - Inventory tracking in SQLite
 
 **2. NGINX Manager** ([core/nginx_manager.py](registrauto/core/nginx_manager.py))
+
 - Generates server blocks for HNS/ICANN
 - Supports static sites + proxy/mirror configs
 - Wildcard SLD support for HNS
@@ -24,12 +26,14 @@
 - HNS wallet address location block
 
 **3. SSL Manager** ([core/ssl_manager.py](registrauto/core/ssl_manager.py))
+
 - Self-signed certs for HNS (with wildcard)
 - Let's Encrypt integration for ICANN
 - Auto-generates TLSA records (3 1 1)
 - Certificate renewal support
 
 **4. Domain Inventory** ([core/inventory.py](registrauto/core/inventory.py))
+
 - SQLite database tracking all deployments
 - Stores: domain, type, source/proxy, SSL certs, TLSA
 - Deployment history logging
@@ -38,12 +42,14 @@
 ### ShakeStation Integration ✅
 
 **5. API Client** ([shakestation/api_client.py](registrauto/shakestation/api_client.py))
+
 - Reverse-engineered API wrapper
 - Session-based authentication
 - Endpoints: offers, listings, accept/reject, list/delist
 - Note: Needs official API key from ShakeStation
 
 **6. Auto-Accept Manager** ([shakestation/auto_accept.py](registrauto/shakestation/auto_accept.py))
+
 - **Percentage-based logic** (e.g., accept ≥70% of list price)
 - Min price threshold
 - Whitelist/blacklist support
@@ -51,6 +57,7 @@
 - Daemon mode (continuous checking)
 
 **7. ShakeStation CLI** ([shakestation/shakestation_cli.py](registrauto/shakestation/shakestation_cli.py))
+
 - Standalone tool for marketplace
 - Commands: `list-domains`, `list-offers`, `auto-accept`, `list`, `delist`, `accept`
 - Daemon systemd service support
@@ -58,11 +65,13 @@
 ### Documentation ✅
 
 **8. Comprehensive Guides**
+
 - [README.md](registrauto/README.md) - Project overview, features, roadmap
 - [DEPLOYMENT.md](registrauto/DEPLOYMENT.md) - Step-by-step GCP VM setup
 - [quickstart.sh](registrauto/quickstart.sh) - Automated setup script
 
 **9. Configuration Templates**
+
 - [config.example.yaml](registrauto/configs/config.example.yaml) - Annotated defaults
 - [config.production.yaml](registrauto/configs/config.production.yaml) - GCP optimized
 - [config.development.yaml](registrauto/configs/config.development.yaml) - Local testing
@@ -106,6 +115,7 @@ registrauto/
 ## 🚀 Quick Usage Examples
 
 ### Deploy HNS Site
+
 ```bash
 cd /opt/hns-server/registrauto
 source venv/bin/activate
@@ -113,11 +123,13 @@ python3 core/deploy.py new timax --source /var/www/timax --type hns
 ```
 
 ### Setup Proxy
+
 ```bash
 python3 core/deploy.py proxy example --target https://example.com --type hns
 ```
 
 ### Auto-Accept Marketplace Offers
+
 ```bash
 cd shakestation
 python3 shakestation_cli.py auto-accept --dry-run
@@ -125,6 +137,7 @@ python3 shakestation_cli.py auto-accept --daemon --interval 60
 ```
 
 ### List All Deployments
+
 ```bash
 python3 core/deploy.py list
 ```
@@ -179,16 +192,16 @@ python3 core/deploy.py list
 1. **ShakeStation API** - No official API docs; using reverse-engineered endpoints
    - Contact ShakeStation support for official access
    - Session tokens expire; need re-authentication
-   
+
 2. **No GUI** - Command-line only for now
    - Planned for Phase 2
-   
+
 3. **Manual DNS Updates** - Still need to update on-chain records manually
    - FireWallet integration planned
-   
+
 4. **Single-Server Only** - Multi-server sync not implemented
    - Manual rsync workaround documented
-   
+
 5. **No Backup/Restore** - Manual database backups required
    - Automation planned
 
@@ -239,18 +252,21 @@ python3 core/deploy.py list
 Since you're a "vibe-coder" not familiar with some technologies:
 
 ### Ansible (for James Stevens' repos)
+
 - **What:** Infrastructure automation tool
 - **Why:** Declares desired server state, applies changes
 - **Learning:** Start with [Ansible Quickstart](https://docs.ansible.com/ansible/latest/getting_started.html)
 - **For registrAuto:** Could replace bash scripts with playbooks
 
 ### Docker (for future components)
+
 - **What:** Containerization platform
 - **Why:** Consistent environments, easy deployment
 - **Learning:** [Docker Get Started](https://docs.docker.com/get-started/)
 - **For registrAuto:** Could package entire stack (NGINX + Python + DB)
 
 ### SQLite → PostgreSQL Migration
+
 - **Current:** SQLite (simple, file-based)
 - **Future:** PostgreSQL (if multi-user/HA needed)
 - **When:** Phase 2+ (multi-server, GUI dashboard)
@@ -260,6 +276,7 @@ Since you're a "vibe-coder" not familiar with some technologies:
 ## 💡 Recommended Next Steps
 
 ### Immediate (This Week)
+
 1. **Test Deployment** 🧪
    - Spin up GCP VM
    - Run `quickstart.sh`
@@ -278,35 +295,37 @@ Since you're a "vibe-coder" not familiar with some technologies:
    - Track deployment pain points
 
 ### Short-Term (This Month)
+
 4. **HSD Integration** 🔗
    - Adapt [hsd/domains.py](../hsd/domains.py) to work with registrAuto
    - Auto-populate inventory from wallet
    - Cross-reference with ShakeStation listings
 
-5. **Portfolio Integration** 📊
+2. **Portfolio Integration** 📊
    - Link to [hns-portfolio-maker.py](E:\STORE\DOCS\text\personal\tdwebsite\timax.al-githubio\site-helpers\hns-portfolio\hns-portfolio-maker.py)
    - Auto-update [sellhns page](E:\STORE\DOCS\text\personal\tdwebsite\timax.al-githubio\HTML\sellhns) when listings change
    - Generate static marketplace pages
 
-6. **Multi-Server Setup** 🌐
+3. **Multi-Server Setup** 🌐
    - Test personal machine deployment
    - Setup rsync cron job
    - Implement primary/backup failover
 
 ### Long-Term (Next 3 Months)
+
 7. **GUI Dashboard** 🎨
    - Design mockups (tools: Figma, Penpot)
    - Flask backend API
    - Svelte frontend
    - WebSocket for real-time updates
 
-8. **Registrau Migration** 🏗️
+2. **Registrau Migration** 🏗️
    - Contact original author for support
    - Document previous failure points
    - Create simplified Docker deployment
    - Test with subset of domains
 
-9. **FireWallet Plugin** 🔌
+3. **FireWallet Plugin** 🔌
    - Study FireWallet plugin API
    - Create minimal DNS-only plugin
    - Test with testnet first
@@ -317,6 +336,7 @@ Since you're a "vibe-coder" not familiar with some technologies:
 ## 🤝 Potential Transfer to Dedicated Repo
 
 **When stable:**
+
 - Create new repo: `github.com/yourusername/registrau`
 - Port registrAuto code
 - Add GitHub Actions CI/CD
@@ -324,6 +344,7 @@ Since you're a "vibe-coder" not familiar with some technologies:
 - Solicit community feedback
 
 **Criteria for "stable":**
+
 - All Phase 1 features tested
 - 10+ successful deployments
 - Multi-server sync proven
@@ -335,7 +356,7 @@ Since you're a "vibe-coder" not familiar with some technologies:
 ## 📞 Support & Community
 
 - **HNS Discord:** [Handshake Community](https://discord.gg/handshake)
-- **ShakeStation:** support@shakestation.io
+- **ShakeStation:** <support@shakestation.io>
 - **Nathan Woodburn:** Original HNS-server author
 - **James Stevens:** Ansible playbooks author
 - **Eskimo/Jordan:** Varo/hshub author (now at ShakeStation)
