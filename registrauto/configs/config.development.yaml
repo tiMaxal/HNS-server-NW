@@ -1,0 +1,31 @@
+# Development Configuration
+# Local testing setup
+
+servers:
+  local:
+    host: localhost
+    type: local
+    primary: true
+
+nginx:
+  sites_available: /etc/nginx/sites-available
+  sites_enabled: /etc/nginx/sites-enabled
+  ssl_path: /etc/ssl
+
+defaults:
+  web_root: /var/www
+  enable_html_ext: true
+  404_page: true
+
+shakestation:
+  session_token: null
+  auto_accept:
+    enabled: false  # Disabled for development
+
+# Test domains
+domains:
+  test:
+    type: hns
+    path: /var/www/test
+    server: local
+    ssl_auto: true

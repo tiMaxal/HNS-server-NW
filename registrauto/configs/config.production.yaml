@@ -1,0 +1,43 @@
+# Production Configuration Example - GCP VM
+# Optimized for cloud deployment
+
+servers:
+  gcp:
+    host: 34.83.xxx.xxx  # Replace with your VM IP
+    type: cloud
+    primary: true
+
+nginx:
+  sites_available: /etc/nginx/sites-available
+  sites_enabled: /etc/nginx/sites-enabled
+  ssl_path: /etc/ssl
+
+defaults:
+  web_root: /var/www
+  enable_html_ext: true
+  404_page: true
+
+email: your-email@example.com
+
+shakestation:
+  session_token: 'your_session_token_here'
+  auto_accept:
+    enabled: true
+    threshold_percent: 75  # Conservative for production
+    min_price_hns: 100     # Ignore low-value offers
+    whitelist: []
+    blacklist: []
+
+# Production domains
+domains:
+  timax:
+    type: hns
+    path: /var/www/timax
+    server: gcp
+    ssl_auto: true
+  
+  # Proxy example for ICANN -> HNS
+  example:
+    type: hns
+    proxy_target: https://example.com
+    server: gcp
