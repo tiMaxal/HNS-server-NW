@@ -16,7 +16,11 @@ psycopg2-binary>=2.9.9  # PostgreSQL adapter
 python-dotenv>=1.0.0
 keyring>=24.3.0  # Secure credential storage
 
-# GUI (Desktop - Tkinter is built-in)
+# GUI Dependencies
+paramiko>=3.4.0  # SSH client for remote management
+scp>=0.14.5      # Secure file copy
+
+# Desktop GUI (Tkinter is built-in)
 # For future web GUI:
 # flask>=3.0.0
 # flask-cors>=4.0.0
