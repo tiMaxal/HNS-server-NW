@@ -567,7 +567,7 @@ Remote HSD - Point to public HSD API (api.handshake.org)
 **Your Setup:**
 
 - ICANN domain: `hns.im` (registered)
-- Fork: https://github.com/tiMaxal/hnsim-bridge (from Angrymouse's hns-bridge)
+- Fork: <https://github.com/tiMaxal/hnsim-bridge> (from Angrymouse's hns-bridge)
 - Status: Previously worked, broke after author update
 - Security concern: Bridges are centralized trust points (undesirable for noobs)
 
@@ -638,14 +638,14 @@ python3 deploy.py bridge timax.al --hns-target timax \
 
 **Answer:**
 
-#### If Using Cloudflare DNS (nameservers):
+#### If Using Cloudflare DNS (nameservers)
 
 1. Enable DNSSEC in Cloudflare dashboard (Settings → DNS → DNSSEC)
 2. Copy DS record from Cloudflare
 3. Add DS record to Upflare registrar (Domain → DNSSEC)
 4. Cloudflare manages signing automatically
 
-#### If Using Upflare DNS (not Cloudflare):
+#### If Using Upflare DNS (not Cloudflare)
 
 1. Check if Upflare offers DNSSEC signing
 2. If yes, enable in Upflare dashboard
@@ -694,11 +694,13 @@ python3 deploy.py bridge timax.al --hns-target timax \
 **Answer:** **Use both!**
 
 **Idempotency:** Script can re-run safely if it fails partway  
+
 - Check if step already completed before doing it
 - Example: "If NGINX already configured, skip configuration"
 - Protects against partial setups
 
 **tmux/screen:** Keep session alive if connection drops  
+
 - Protects against network interruptions
 - Can reconnect to see progress
 - Essential for long-running installs

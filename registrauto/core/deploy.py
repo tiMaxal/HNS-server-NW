@@ -17,20 +17,120 @@ import sys
 import os
 import yaml
 import subprocess
+import shutil
+import fnmatch
 from pathlib import Path
 from typing import Dict, Optional, List
 import logging
 
 # Import local modules
-from nginx_manager import NginxManager
-from ssl_manager import SSLManager
-from inventory import DomainInventory
+from .nginx_manager import NginxManager
+from .ssl_manager import SSLManager
+from .inventory import DomainInventory
 
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger('registrAuto')
+
+
+def filter_web_files(source_dir: str, dest_dir: str, full_clone: bool = False) -> int:
+    """
+    Copy only web content files from source to destination (case-insensitive).
+    
+    This handles Windows (case-insensitive) to Linux (case-sensitive) deployments.
+    
+    Args:
+        source_dir: Source directory path
+        dest_dir: Destination directory path
+        full_clone: If True, copy everything. If False, only copy web files
+        
+    Returns:
+        Number of files copied
+    """
+    if full_clone:
+        shutil.copytree(source_dir, dest_dir, dirs_exist_ok=True)
+        return sum(1 for _ in Path(dest_dir).rglob('*') if _.is_file())
+    
+    # Web content patterns (case-insensitive)
+    web_patterns = [
+        'index.html', 'index.htm',
+        'html/*', 'HTML/*',
+        'css/*', 'CSS/*',
+        'js/*', 'JS/*', 'javascript/*', 'JAVASCRIPT/*',
+        'images/*', 'IMAGES/*', 'img/*', 'IMG/*',
+        'assets/*', 'ASSETS/*',
+        'fonts/*', 'FONTS/*',
+        'media/*', 'MEDIA/*',
+        '*.html', '*.htm', '*.css', '*.js',
+        '*.png', '*.jpg', '*.jpeg', '*.gif', '*.svg', '*.webp', '*.ico',
+        '*.woff', '*.woff2', '*.ttf', '*.eot',
+        '*.mp4', '*.webm', '*.mp3', '*.wav'
+    ]
+    
+    files_copied = 0
+    source_path = Path(source_dir)
+    dest_path = Path(dest_dir)
+    dest_path.mkdir(parents=True, exist_ok=True)
+    
+    # Walk through source directory
+    for root, dirs, files in os.walk(source_dir):
+        rel_path = Path(root).relative_to(source_path)
+        
+        # Check if this directory matches web patterns
+        dir_matches = False
+        for pattern in web_patterns:
+            if '/' in pattern:
+                dir_pattern = pattern.split('/')[0]
+                if fnmatch.fnmatch(str(rel_path).lower(), dir_pattern.lower()):
+                    dir_matches = True
+                    break
+        
+        # If we're in a non-matching subdirectory, skip it
+        if rel_path != Path('.') and not dir_matches:
+            # Check if any parent directory matches
+            parent_matches = False
+            for parent in rel_path.parents:
+                if parent == Path('.'):
+                    continue
+                for pattern in web_patterns:
+                    if '/' in pattern:
+                        dir_pattern = pattern.split('/')[0]
+                        if fnmatch.fnmatch(str(parent).lower(), dir_pattern.lower()):
+                            parent_matches = True
+                            break
+                if parent_matches:
+                    break
+            
+            if not parent_matches and rel_path != Path('.'):
+                continue
+        
+        # Copy matching files
+        for file in files:
+            file_lower = file.lower()
+            should_copy = False
+            
+            # Check against patterns
+            for pattern in web_patterns:
+                if '/' not in pattern:  # File pattern
+                    if fnmatch.fnmatch(file_lower, pattern.lower()):
+                        should_copy = True
+                        break
+            
+            # Special case: index files in root
+            if rel_path == Path('.') and file_lower in ['index.html', 'index.htm']:
+                should_copy = True
+            
+            if should_copy:
+                src_file = Path(root) / file
+                dst_file = dest_path / rel_path / file
+                dst_file.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src_file, dst_file)
+                files_copied += 1
+                logger.debug(f"Copied: {rel_path / file}")
+    
+    return files_copied
 
 
 class RegistrAuto:

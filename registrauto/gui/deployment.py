@@ -66,8 +66,11 @@ class DeploymentWizard:
                                       command=self.go_next)
         self.next_button.pack(side=tk.RIGHT)
         
-        self.cancel_button = ttk.Button(nav_frame, text="Cancel", 
-                                        command=self.window.destroy)
+        # Red cancel button
+        self.cancel_button = tk.Button(nav_frame, text="Cancel", 
+                                        command=self.window.destroy,
+                                        bg='#DC143C', fg='white',
+                                        relief=tk.RAISED, padx=10, pady=5)
         self.cancel_button.pack(side=tk.RIGHT, padx=5)
         
         # Show first step

@@ -21,6 +21,7 @@ from core.deploy import RegistrAuto
 from gui.widgets import ProgressWindow, ConfigEditor, VMManager
 from gui.ssh_client import SSHManager
 from gui.deployment import DeploymentWizard
+from gui.wallet_manager import MultiWalletManager
 
 # Setup logging
 log_file = os.path.expanduser('~/.registrauto/gui.log')
@@ -57,6 +58,10 @@ class RegistrAutoGUI:
         self.setup_menu()
         self.setup_main_window()
         self.setup_status_bar()
+        
+        # Load initial data
+        self.refresh_wallets()
+        self.refresh_servers()
         
         logger.info("registrAuto GUI started")
     
@@ -225,8 +230,11 @@ class RegistrAutoGUI:
         self.server_combo.grid(row=0, column=1, sticky=(tk.W, tk.E), padx=5)
         self.refresh_server_list()
         
-        ttk.Button(server_frame, text="Add New Server", 
-                  command=self.add_server).grid(row=0, column=2, padx=5)
+        # Green Add Server button
+        add_server_btn = tk.Button(server_frame, text="Add New Server", 
+                  command=self.add_server, bg='#28a745', fg='white',
+                  relief=tk.RAISED, padx=10, pady=5)
+        add_server_btn.grid(row=0, column=2, padx=5)
         
         # Wallet selection (for HNS DNS updates)
         wallet_frame = ttk.LabelFrame(scrollable_frame, text="HSD Wallet (Optional)", padding=10)
@@ -237,19 +245,19 @@ class RegistrAutoGUI:
         self.wallet_combo = ttk.Combobox(wallet_frame, textvariable=self.wallet_var, 
                                         width=30)
         self.wallet_combo.grid(row=0, column=1, sticky=(tk.W, tk.E), padx=5)
-        self.wallet_combo['values'] = ['None (Manual DNS update)', 'Add wallet...']
-        self.wallet_combo.current(0)
+        self.refresh_wallet_dropdown()
+        self.wallet_combo.bind('<<ComboboxSelected>>', self.on_wallet_selected)
         
         ttk.Button(wallet_frame, text="Test Connection", 
                   command=self.test_wallet_connection).grid(row=0, column=2, padx=5)
         
         # Advanced options (collapsible)
-        self.advanced_frame = ttk.LabelFrame(scrollable_frame, text="Advanced Options ▼", padding=10)
+        self.advanced_frame = ttk.LabelFrame(scrollable_frame, text="Advanced Options ▶", padding=10)
         self.advanced_frame.grid(row=4, column=0, sticky=(tk.W, tk.E), padx=10, pady=5)
         self.advanced_frame.bind('<Button-1>', self.toggle_advanced)
         
         self.advanced_options = ttk.Frame(self.advanced_frame)
-        self.advanced_options.grid(row=0, column=0, sticky=(tk.W, tk.E))
+        # Start collapsed - don't call grid() yet
         
         self.html_ext_var = tk.BooleanVar(value=True)
         ttk.Checkbutton(self.advanced_options, text="Enable .html extension handling", 
@@ -262,6 +270,25 @@ class RegistrAutoGUI:
         self.auto_ssl_var = tk.BooleanVar(value=True)
         ttk.Checkbutton(self.advanced_options, text="Auto-renew SSL certificates", 
                        variable=self.auto_ssl_var).pack(anchor=tk.W)
+        
+        # Git deployment options (in separate frame for visibility control)
+        self.git_options_frame = ttk.Frame(self.advanced_options)
+        self.git_options_frame.pack(fill=tk.X, pady=(10, 0))
+        
+        ttk.Separator(self.git_options_frame, orient='horizontal').pack(fill=tk.X, pady=5)
+        ttk.Label(self.git_options_frame, text="Git Deployment Options:", 
+                 font=('Arial', 9, 'bold')).pack(anchor=tk.W)
+        
+        self.git_full_clone_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(self.git_options_frame, 
+                       text="Clone full repository (default: copy only web files)", 
+                       variable=self.git_full_clone_var).pack(anchor=tk.W, padx=20)
+        
+        ttk.Label(self.git_options_frame, 
+                 text="💡 Unchecked: Only web content copied (case-insensitive):\n"
+                      "   index.html/htm, html/HTML/, css/CSS/, js/JS/, images/IMAGES/,\n"
+                      "   assets/ASSETS/, fonts/, media/ - excludes scripts, configs, etc.",
+                 foreground='blue', font=('Arial', 8), wraplength=450, justify=tk.LEFT).pack(anchor=tk.W, padx=20)
         
         # Deploy button
         button_frame = ttk.Frame(scrollable_frame)
@@ -284,7 +311,10 @@ class RegistrAutoGUI:
         toolbar = ttk.Frame(self.servers_frame)
         toolbar.pack(fill=tk.X, padx=5, pady=5)
         
-        ttk.Button(toolbar, text="➕ Add Server", command=self.add_server).pack(side=tk.LEFT, padx=2)
+        # Green Add Server button
+        add_srv_btn = tk.Button(toolbar, text="➕ Add Server", command=self.add_server,
+                                bg='#28a745', fg='white', relief=tk.RAISED, padx=8, pady=4)
+        add_srv_btn.pack(side=tk.LEFT, padx=2)
         ttk.Button(toolbar, text="🔄 Refresh", command=self.refresh_servers).pack(side=tk.LEFT, padx=2)
         ttk.Button(toolbar, text="🚀 Deploy GCP VM", command=self.deploy_gcp_vm).pack(side=tk.LEFT, padx=2)
         
@@ -305,7 +335,15 @@ class RegistrAutoGUI:
         self.servers_tree.configure(yscrollcommand=scrollbar.set)
         
         # Context menu
+        self.server_context_menu = tk.Menu(self.servers_frame, tearoff=0)
+        self.server_context_menu.add_command(label="Edit Server", command=self.edit_selected_server)
+        self.server_context_menu.add_command(label="Test Connection", command=self.test_selected_server)
+        self.server_context_menu.add_separator()
+        self.server_context_menu.add_command(label="Set as Primary", command=self.set_primary_server)
+        self.server_context_menu.add_separator()
+        self.server_context_menu.add_command(label="Delete Server", command=self.delete_selected_server)
         self.servers_tree.bind('<Button-3>', self.show_server_context_menu)
+        self.servers_tree.bind('<Double-1>', self.edit_selected_server)
     
     def setup_deployments_tab(self):
         """Active deployments list"""
@@ -348,7 +386,10 @@ class RegistrAutoGUI:
         toolbar = ttk.Frame(self.wallets_frame)
         toolbar.pack(fill=tk.X, padx=5, pady=5)
         
-        ttk.Button(toolbar, text="➕ Add Wallet", command=self.add_wallet).pack(side=tk.LEFT, padx=2)
+        # Green Add Wallet button
+        add_wallet_btn = tk.Button(toolbar, text="➕ Add Wallet", command=self.add_wallet,
+                                   bg='#28a745', fg='white', relief=tk.RAISED, padx=8, pady=4)
+        add_wallet_btn.pack(side=tk.LEFT, padx=2)
         ttk.Button(toolbar, text="🔄 Refresh", command=self.refresh_wallets).pack(side=tk.LEFT, padx=2)
         
         # Info label
@@ -381,6 +422,18 @@ class RegistrAutoGUI:
         self.status_label = ttk.Label(self.status_bar, text="Ready", anchor=tk.W)
         self.status_label.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=5)
         
+        # Red Exit button (swapped to be before Test Connection)
+        exit_btn = tk.Button(self.status_bar, text="Exit",
+                            command=self.root.quit, bg='#DC143C', fg='white',
+                            relief=tk.RAISED, padx=10, pady=2)
+        exit_btn.pack(side=tk.RIGHT, padx=5)
+        
+        # Test Connection button
+        test_conn_btn = tk.Button(self.status_bar, text="Test Connection",
+                                  command=self.test_connections, bg='#007bff', fg='white',
+                                  relief=tk.RAISED, padx=8, pady=2)
+        test_conn_btn.pack(side=tk.RIGHT, padx=5)
+        
         # Connection indicator
         self.connection_label = ttk.Label(self.status_bar, text="⚫ Not connected", 
                                          foreground='gray')
@@ -402,6 +455,12 @@ class RegistrAutoGUI:
         for widget in self.local_path_frame.winfo_children():
             widget.destroy()
         
+        # Show/hide git options
+        if source_type == 'git':
+            self.git_options_frame.pack(fill=tk.X, pady=(10, 0))
+        else:
+            self.git_options_frame.pack_forget()
+        
         if source_type == 'local':
             ttk.Label(self.local_path_frame, text="Path:").pack(side=tk.LEFT)
             self.source_path_entry = ttk.Entry(self.local_path_frame, width=50)
@@ -414,6 +473,11 @@ class RegistrAutoGUI:
             self.source_path_entry = ttk.Entry(self.local_path_frame, width=50)
             self.source_path_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=5)
             self.source_path_entry.insert(0, "https://github.com/user/repo.git")
+            
+            # Auto-expand advanced options when git is selected
+            if not self.advanced_options.winfo_viewable():
+                self.advanced_options.grid(row=0, column=0, sticky=(tk.W, tk.E))
+                self.advanced_frame.config(text="Advanced Options ▼")
         
         elif source_type == 'proxy':
             ttk.Label(self.local_path_frame, text="Target URL:").pack(side=tk.LEFT)
@@ -455,12 +519,18 @@ class RegistrAutoGUI:
     def add_server(self):
         """Add new server dialog"""
         dialog = VMManager(self.root, self.config, self.ssh_manager)
+        self.root.wait_window(dialog.window)  # Wait for dialog to close
         if dialog.result:
-            self.config['servers'][dialog.result['name']] = dialog.result
-            self.save_config()
-            self.refresh_server_list()
-            self.refresh_servers()
-            self.update_status(f"Added server: {dialog.result['name']}")
+            server_name = dialog.result.get('name')
+            if server_name:
+                # Store server without the 'name' key in the dict
+                server_config = {k: v for k, v in dialog.result.items() if k != 'name'}
+                self.config['servers'][server_name] = server_config
+                self.save_config()
+                self.refresh_server_list()
+                self.refresh_servers()
+                self.update_status(f"Added server: {server_name}")
+                logger.info(f"Server '{server_name}' saved to config")
     
     def deploy_gcp_vm(self):
         """Deploy new GCP VM with registrAuto"""
@@ -588,8 +658,43 @@ class RegistrAutoGUI:
     
     def test_connections(self):
         """Test all server connections"""
-        # TODO: Implement
-        messagebox.showinfo("Info", "Testing connections...")
+        servers = self.config.get('servers', {})
+        
+        if not servers:
+            messagebox.showwarning("No Servers", "No servers configured to test")
+            return
+        
+        # Show progress window
+        from gui.widgets import ProgressWindow
+        progress = ProgressWindow(self.root, "Testing Connections")
+        progress.show()
+        
+        results = []
+        total = len(servers)
+        
+        for idx, (name, server_config) in enumerate(servers.items()):
+            progress.update(f"Testing {name}...", (idx / total) * 100)
+            
+            try:
+                success = self.ssh_manager.test_connection(name)
+                status = "✓ Connected" if success else "✗ Failed"
+                results.append(f"{name}: {status}")
+                
+                if success:
+                    progress.update(f"{name}: Connected", detail=f"✓ {name} is reachable")
+                else:
+                    progress.update(f"{name}: Failed", detail=f"✗ {name} is not reachable")
+                    
+            except Exception as e:
+                results.append(f"{name}: ✗ Error - {str(e)}")
+                progress.update(f"{name}: Error", detail=f"✗ {name}: {str(e)}")
+        
+        progress.update("Complete", 100)
+        progress.close()
+        
+        # Show results
+        result_msg = "\n".join(results)
+        messagebox.showinfo("Connection Test Results", result_msg)
     
     def test_wallet_connection(self):
         """Test HSD wallet connection"""
@@ -602,29 +707,173 @@ class RegistrAutoGUI:
         messagebox.showinfo("Success", f"Connected to wallet: {wallet}")
     
     def add_wallet(self):
-        """Add new wallet configuration"""
-        # TODO: Implement wallet dialog
-        messagebox.showinfo("Coming Soon", "Wallet management in progress")
+        """Add new wallet configuration - opens multi-wallet manager"""
+        manager = MultiWalletManager(self.root, self.config, self.config_path)
+        # Wait for window to close, then refresh
+        self.root.wait_window(manager.window)
+        self.refresh_wallets()
     
     def refresh_servers(self):
         """Refresh server list"""
-        # TODO: Implement
-        pass
+        # Clear existing
+        self.servers_tree.delete(*self.servers_tree.get_children())
+        
+        # Repopulate from config
+        servers = self.config.get('servers', {})
+        for name, server in servers.items():
+            ip = server.get('ip', 'Unknown')
+            server_type = server.get('type', 'Unknown')
+            status = server.get('status', 'Unknown')
+            primary = '✓' if server.get('primary', False) else ''
+            self.servers_tree.insert('', 'end', values=(name, ip, server_type, status, primary))
     
     def refresh_deployments(self):
         """Refresh deployment list"""
         # TODO: Implement
         pass
     
+    def refresh_wallet_dropdown(self):
+        """Update wallet dropdown with configured wallets"""
+        wallets = list(self.config.get('wallets', {}).keys())
+        wallet_options = ['None (Manual DNS update)'] + wallets + ['➕ Add new wallet...']
+        self.wallet_combo['values'] = wallet_options
+        self.wallet_combo.current(0)
+    
     def refresh_wallets(self):
         """Refresh wallet list"""
-        # TODO: Implement
-        pass
+        # Clear existing
+        self.wallets_tree.delete(*self.wallets_tree.get_children())
+        
+        # Repopulate from config
+        wallets = self.config.get('wallets', {})
+        for name, wallet in wallets.items():
+            purpose = wallet.get('purpose', 'General')
+            domains = wallet.get('domain_count', '?')
+            status = wallet.get('status', 'Unknown')
+            self.wallets_tree.insert('', 'end', values=(name, purpose, domains, status))
+        
+        # Also refresh the wallet dropdown in quick deploy
+        self.refresh_wallet_dropdown()
     
+    def refresh_wallet_dropdown(self):
+        """Update wallet dropdown with configured wallets"""
+        wallets = list(self.config.get('wallets', {}).keys())
+        wallet_options = ['None (Manual DNS update)'] + wallets + ['➕ Add new wallet...']
+        self.wallet_combo['values'] = wallet_options
+        self.wallet_combo.current(0)
+    
+    def on_wallet_selected(self, event=None):
+        """Handle wallet selection"""
+        selected = self.wallet_var.get()
+        if selected == '➕ Add new wallet...':
+            self.add_wallet()
+            # Refresh dropdown after adding
+            self.refresh_wallet_dropdown()    
     def show_server_context_menu(self, event):
         """Show context menu for server"""
-        # TODO: Implement
-        pass
+        # Select the row under the cursor
+        item = self.servers_tree.identify_row(event.y)
+        if item:
+            self.servers_tree.selection_set(item)
+            self.server_context_menu.post(event.x_root, event.y_root)
+    
+    def edit_selected_server(self, event=None):
+        """Edit the selected server"""
+        selection = self.servers_tree.selection()
+        if not selection:
+            messagebox.showwarning("No Selection", "Please select a server to edit")
+            return
+        
+        # Get server name from the treeview
+        item = selection[0]
+        values = self.servers_tree.item(item, 'values')
+        server_name = values[0]  # Name is first column
+        
+        # Get server config
+        server_config = self.config['servers'].get(server_name)
+        if not server_config:
+            messagebox.showerror("Error", f"Server '{server_name}' not found in config")
+            return
+        
+        # Open VMManager in edit mode
+        dialog = VMManager(self.root, self.config, self.ssh_manager, 
+                          server_name=server_name, server_data=server_config)
+        self.root.wait_window(dialog.window)
+        
+        if dialog.result:
+            new_name = dialog.result.get('name')
+            # Remove old entry if name changed
+            if new_name != server_name:
+                del self.config['servers'][server_name]
+            
+            # Store updated server (without 'name' key)
+            server_data = {k: v for k, v in dialog.result.items() if k != 'name'}
+            self.config['servers'][new_name] = server_data
+            self.save_config()
+            self.refresh_server_list()
+            self.refresh_servers()
+            self.update_status(f"Updated server: {new_name}")
+    
+    def test_selected_server(self):
+        """Test connection to selected server"""
+        selection = self.servers_tree.selection()
+        if not selection:
+            messagebox.showwarning("No Selection", "Please select a server to test")
+            return
+        
+        item = selection[0]
+        values = self.servers_tree.item(item, 'values')
+        server_name = values[0]
+        
+        try:
+            success = self.ssh_manager.test_connection(server_name)
+            if success:
+                messagebox.showinfo("Success", f"✓ Connected to {server_name}")
+            else:
+                messagebox.showerror("Failed", f"✗ Could not connect to {server_name}")
+        except Exception as e:
+            messagebox.showerror("Error", f"Connection test failed: {str(e)}")
+    
+    def set_primary_server(self):
+        """Set selected server as primary"""
+        selection = self.servers_tree.selection()
+        if not selection:
+            messagebox.showwarning("No Selection", "Please select a server")
+            return
+        
+        item = selection[0]
+        values = self.servers_tree.item(item, 'values')
+        server_name = values[0]
+        
+        # Clear all primary flags
+        for name in self.config['servers']:
+            self.config['servers'][name]['primary'] = False
+        
+        # Set this one as primary
+        self.config['servers'][server_name]['primary'] = True
+        self.save_config()
+        self.refresh_servers()
+        self.update_status(f"Set {server_name} as primary server")
+    
+    def delete_selected_server(self):
+        """Delete the selected server"""
+        selection = self.servers_tree.selection()
+        if not selection:
+            messagebox.showwarning("No Selection", "Please select a server to delete")
+            return
+        
+        item = selection[0]
+        values = self.servers_tree.item(item, 'values')
+        server_name = values[0]
+        
+        # Confirm deletion
+        if messagebox.askyesno("Confirm Delete", 
+                              f"Are you sure you want to delete server '{server_name}'?"):
+            del self.config['servers'][server_name]
+            self.save_config()
+            self.refresh_server_list()
+            self.refresh_servers()
+            self.update_status(f"Deleted server: {server_name}")
     
     def show_deployment_details(self, event):
         """Show detailed deployment info"""
