@@ -6,3 +6,4 @@ varo-auth/__pycache__/
 pub.crt
 
 hsd/domains.csv
+/.vscode
